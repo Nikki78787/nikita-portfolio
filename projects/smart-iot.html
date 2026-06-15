@@ -1,0 +1,2601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#06121f" />
+    <meta name="description" content="Smart IoT Room and Building project by Nikita Kurashov, involving Arduino, Raspberry Pi, AWS IoT Core, DynamoDB, Lambda, Flask dashboard, RFID access control, and temperature automation." />
+    <title>Smart IoT Room / Buildings | Nikita Kurashov Portfolio</title>
+
+    <link rel="icon" href="../assets/logo.svg" type="image/svg+xml" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+
+    <noscript>
+        <style>
+            .loader {
+                display: none !important;
+            }
+        </style>
+    </noscript>
+
+    <style>
+        :root {
+            --bg: #06121f;
+            --bg-2: #081b2e;
+            --surface: rgba(255, 255, 255, 0.025);
+            --surface-2: rgba(255, 255, 255, 0.06);
+            --line: rgba(255, 255, 255, 0.09);
+            --line-2: rgba(255, 255, 255, 0.16);
+
+            --text: #f8fbff;
+            --muted: #b6c6da;
+            --faint: #5d6f87;
+
+            --accent: #22d3ee;
+            --accent-2: #60a5fa;
+            --accent-3: #34d399;
+            --gold: #e7c998;
+
+            --plasma: linear-gradient(115deg, var(--accent) 0%, var(--accent-2) 48%, var(--accent-3) 100%);
+            --glow: 0 0 70px -12px rgba(34, 211, 238, 0.65);
+
+            --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+            --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+            --font-mono: "Space Mono", ui-monospace, "SFMono-Regular", monospace;
+
+            --pad: clamp(1.25rem, 5vw, 6rem);
+            --maxw: 1320px;
+            --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+            --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 6rem;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        body {
+            font-family: var(--font-display);
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            font-size: clamp(15px, 1vw + 11px, 17px);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        body.lock {
+            overflow: hidden;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        img {
+            display: block;
+            max-width: 100%;
+        }
+
+        ::selection {
+            background: var(--accent);
+            color: #06121f;
+        }
+
+        body.cursor-on,
+        body.cursor-on a,
+        body.cursor-on button {
+            cursor: none;
+        }
+
+        .backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: -3;
+            overflow: hidden;
+            background:
+                radial-gradient(120% 80% at 50% -10%, #09243a 0%, var(--bg) 55%);
+        }
+
+        .aurora {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(90px);
+            opacity: 0.55;
+            mix-blend-mode: screen;
+            will-change: transform;
+        }
+
+        .aurora.a1 {
+            width: 58vw;
+            height: 58vw;
+            left: -12vw;
+            top: -16vw;
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.48), transparent 62%);
+            animation: drift1 26s var(--ease) infinite alternate;
+        }
+
+        .aurora.a2 {
+            width: 50vw;
+            height: 50vw;
+            right: -12vw;
+            top: 10vh;
+            background: radial-gradient(circle, rgba(96, 165, 250, 0.32), transparent 62%);
+            animation: drift2 31s var(--ease) infinite alternate;
+        }
+
+        .aurora.a3 {
+            width: 42vw;
+            height: 42vw;
+            left: 35vw;
+            bottom: -20vw;
+            background: radial-gradient(circle, rgba(52, 211, 153, 0.22), transparent 62%);
+            animation: drift3 38s var(--ease) infinite alternate;
+        }
+
+        @keyframes drift1 {
+            to {
+                transform: translate(13vw, 12vh) scale(1.16);
+            }
+        }
+
+        @keyframes drift2 {
+            to {
+                transform: translate(-13vw, 15vh) scale(1.12);
+            }
+        }
+
+        @keyframes drift3 {
+            to {
+                transform: translate(8vw, -14vh) scale(1.2);
+            }
+        }
+
+        .grid-overlay {
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.5) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.5) 1px, transparent 1px);
+            background-size: clamp(60px, 7vw, 110px) clamp(60px, 7vw, 110px);
+            opacity: 0.035;
+            mask-image: radial-gradient(120% 90% at 50% 30%, #000 25%, transparent 75%);
+        }
+
+        #field {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        .grain {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            opacity: 0.05;
+            mix-blend-mode: overlay;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+
+        .vignette {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: radial-gradient(120% 110% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.6) 100%);
+        }
+
+        .cursor-dot,
+        .cursor-ring {
+            position: fixed;
+            top: 0;
+            left: 0;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 99999;
+            mix-blend-mode: difference;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .cursor-dot {
+            width: 6px;
+            height: 6px;
+            background: #fff;
+            transform: translate(-50%, -50%);
+        }
+
+        .cursor-ring {
+            width: 34px;
+            height: 34px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            transform: translate(-50%, -50%);
+            transition:
+                width 0.28s var(--ease-out),
+                height 0.28s var(--ease-out),
+                border-color 0.28s,
+                opacity 0.3s,
+                background 0.28s;
+        }
+
+        .cursor-ring.hover {
+            width: 64px;
+            height: 64px;
+            border-color: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .cursor-ring.click {
+            transform: translate(-50%, -50%) scale(0.8);
+        }
+
+        .progress {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 2px;
+            width: 100%;
+            z-index: 60;
+            transform: scaleX(0);
+            transform-origin: 0 50%;
+            background: var(--plasma);
+            box-shadow: var(--glow);
+        }
+
+        .loader {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            background: var(--bg);
+            display: grid;
+            place-items: center;
+            transition: opacity 0.8s var(--ease), visibility 0.8s;
+        }
+
+        .loader.done {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loader__inner {
+            width: min(440px, 82vw);
+            text-align: left;
+        }
+
+        .loader__mono {
+            font-family: var(--font-display);
+            font-size: clamp(3rem, 9vw, 4.5rem);
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            display: flex;
+            align-items: center;
+            gap: 0.15em;
+        }
+
+        .loader__mono span {
+            background: var(--plasma);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .loader__mono i {
+            width: 0.14em;
+            height: 0.14em;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: var(--glow);
+            animation: pulse 1.1s ease-in-out infinite;
+            font-style: normal;
+            align-self: flex-end;
+            margin-bottom: 0.22em;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 0.3;
+                transform: scale(0.8);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.25);
+            }
+        }
+
+        .loader__console {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--faint);
+            margin-top: 1.4rem;
+            min-height: 5.4em;
+            letter-spacing: 0.02em;
+        }
+
+        .loader__console p {
+            opacity: 0;
+            transform: translateY(6px);
+            transition: 0.4s var(--ease);
+        }
+
+        .loader__console p.show {
+            opacity: 1;
+            transform: none;
+        }
+
+        .loader__console p b {
+            color: var(--accent);
+            font-weight: 400;
+        }
+
+        .loader__bar {
+            margin-top: 1.2rem;
+            height: 1px;
+            background: var(--line);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .loader__bar i {
+            position: absolute;
+            inset: 0;
+            width: 0%;
+            background: var(--plasma);
+            box-shadow: var(--glow);
+        }
+
+        .loader__pct {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--muted);
+            margin-top: 0.6rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 50;
+            padding: clamp(1rem, 2.2vw, 1.6rem) var(--pad);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.2rem;
+            transition: background 0.4s, border-color 0.4s, backdrop-filter 0.4s;
+            border-bottom: 1px solid transparent;
+        }
+
+        .header.scrolled {
+            background: rgba(6, 18, 31, 0.68);
+            backdrop-filter: blur(14px);
+            border-bottom-color: var(--line);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            font-size: 1.05rem;
+        }
+
+        .brand .mark {
+            width: 30px;
+            height: 30px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--line-2);
+            border-radius: 9px;
+            font-family: var(--font-mono);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .brand .mark::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: var(--plasma);
+            opacity: 0.18;
+        }
+
+        .brand small {
+            font-family: var(--font-mono);
+            font-weight: 400;
+            color: var(--muted);
+            font-size: 0.62rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+
+        .topnav {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--muted);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .topnav a {
+            position: relative;
+            transition: color 0.3s;
+        }
+
+        .topnav a::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: -0.35rem;
+            width: 0;
+            height: 1px;
+            background: var(--accent);
+            transition: width 0.35s var(--ease);
+        }
+
+        .topnav a:hover {
+            color: var(--text);
+        }
+
+        .topnav a:hover::after {
+            width: 100%;
+        }
+
+        .header__status {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--muted);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .dot-live {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent-3);
+            box-shadow: 0 0 12px var(--accent-3);
+            animation: pulse 1.6s infinite;
+        }
+
+        .railnav {
+            position: fixed;
+            left: var(--pad);
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .railnav a {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-family: var(--font-mono);
+            font-size: 0.64rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--faint);
+            transition: color 0.3s;
+        }
+
+        .railnav a .ln {
+            width: 18px;
+            height: 1px;
+            background: var(--faint);
+            transition: 0.35s var(--ease);
+        }
+
+        .railnav a:hover,
+        .railnav a.active {
+            color: var(--text);
+        }
+
+        .railnav a:hover .ln,
+        .railnav a.active .ln {
+            width: 42px;
+            background: var(--accent);
+            box-shadow: var(--glow);
+        }
+
+        .railnav a .tx {
+            opacity: 0;
+            transform: translateX(-6px);
+            transition: 0.35s var(--ease);
+        }
+
+        .railnav a:hover .tx,
+        .railnav a.active .tx {
+            opacity: 1;
+            transform: none;
+        }
+
+        section {
+            position: relative;
+            padding-block: clamp(5rem, 11vh, 9rem);
+        }
+
+        .wrap {
+            width: 100%;
+            max-width: var(--maxw);
+            margin-inline: auto;
+            padding-inline: var(--pad);
+        }
+
+        .eyebrow {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            letter-spacing: 0.28em;
+            text-transform: uppercase;
+            color: var(--accent);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 34px;
+            height: 1px;
+            background: currentColor;
+            opacity: 0.6;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 2rem;
+            flex-wrap: wrap;
+            margin-bottom: clamp(2.5rem, 5vw, 4rem);
+        }
+
+        .section-head h2 {
+            font-size: clamp(2.1rem, 5.5vw, 4rem);
+            font-weight: 600;
+            letter-spacing: -0.03em;
+            line-height: 1.02;
+        }
+
+        .section-head h2 em {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-weight: 400;
+        }
+
+        .section-idx {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            color: var(--faint);
+            letter-spacing: 0.2em;
+        }
+
+        .grad {
+            background: var(--plasma);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero {
+            min-height: 100svh;
+            display: flex;
+            align-items: center;
+            position: relative;
+            padding-top: 6rem;
+        }
+
+        .hero__grid {
+            width: 100%;
+            max-width: var(--maxw);
+            margin-inline: auto;
+            padding-inline: var(--pad);
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-family: var(--font-mono);
+            color: var(--muted);
+            font-size: 0.72rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 1.4rem;
+            transition: color 0.3s;
+        }
+
+        .back-link:hover {
+            color: var(--text);
+        }
+
+        .hero__kicker {
+            font-family: var(--font-mono);
+            font-size: clamp(0.72rem, 1.1vw, 0.82rem);
+            letter-spacing: 0.32em;
+            text-transform: uppercase;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: clamp(1.4rem, 3vw, 2.2rem);
+        }
+
+        .hero__kicker .bar {
+            width: 46px;
+            height: 1px;
+            background: var(--accent);
+            box-shadow: var(--glow);
+        }
+
+        .hero h1 {
+            font-size: clamp(2.7rem, 8.5vw, 8.2rem);
+            line-height: 0.96;
+            letter-spacing: -0.045em;
+            font-weight: 600;
+            max-width: 16ch;
+        }
+
+        .hero h1 em {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-weight: 400;
+            letter-spacing: -0.01em;
+        }
+
+        .hero__sub {
+            margin-top: clamp(1.6rem, 3vw, 2.4rem);
+            max-width: 58ch;
+            color: var(--muted);
+            font-size: clamp(1rem, 1.4vw, 1.2rem);
+            line-height: 1.6;
+        }
+
+        .hero__cta {
+            margin-top: clamp(2rem, 4vw, 3rem);
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.7rem;
+            padding: 1rem 1.7rem;
+            border-radius: 100px;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            border: 1px solid var(--line-2);
+            color: var(--text);
+            overflow: hidden;
+            transition: color 0.4s, border-color 0.4s;
+            will-change: transform;
+        }
+
+        .btn .arr {
+            transition: transform 0.4s var(--ease);
+        }
+
+        .btn:hover .arr {
+            transform: translateX(5px);
+        }
+
+        .btn--primary {
+            border-color: transparent;
+        }
+
+        .btn--primary::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: var(--plasma);
+            z-index: -1;
+            transition: transform 0.5s var(--ease);
+        }
+
+        .btn--primary:hover::before {
+            transform: scale(1.06);
+        }
+
+        .btn--ghost::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: #fff;
+            z-index: -1;
+            transform: translateY(101%);
+            transition: transform 0.45s var(--ease);
+        }
+
+        .btn--ghost:hover {
+            color: #06121f;
+            border-color: #fff;
+        }
+
+        .hero__meta {
+            position: absolute;
+            bottom: clamp(1.4rem, 4vh, 2.6rem);
+            left: 0;
+            width: 100%;
+            padding-inline: var(--pad);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.66rem;
+            color: var(--faint);
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .hero__meta .col {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .hero__meta b {
+            color: var(--muted);
+            font-weight: 400;
+        }
+
+        .scrollcue {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.6rem;
+            color: var(--muted);
+        }
+
+        .scrollcue .track {
+            width: 1px;
+            height: 46px;
+            background: linear-gradient(var(--accent), transparent);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .scrollcue .track::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 40%;
+            background: #fff;
+            animation: scrolldot 2s var(--ease) infinite;
+        }
+
+        @keyframes scrolldot {
+            0% {
+                transform: translateY(-100%);
+            }
+
+            100% {
+                transform: translateY(280%);
+            }
+        }
+
+        .hero [data-in] {
+            opacity: 0;
+            transform: translateY(34px);
+            transition: opacity 0.9s var(--ease-out), transform 0.9s var(--ease-out);
+        }
+
+        body.ready .hero [data-in] {
+            opacity: 1;
+            transform: none;
+        }
+
+        body.ready .hero [data-in="1"] {
+            transition-delay: 0.05s;
+        }
+
+        body.ready .hero [data-in="2"] {
+            transition-delay: 0.18s;
+        }
+
+        body.ready .hero [data-in="3"] {
+            transition-delay: 0.32s;
+        }
+
+        body.ready .hero [data-in="4"] {
+            transition-delay: 0.46s;
+        }
+
+        body.ready .hero [data-in="5"] {
+            transition-delay: 0.6s;
+        }
+
+        .iot-terminal {
+            margin-top: clamp(3rem, 6vw, 4.8rem);
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.035);
+            backdrop-filter: blur(14px);
+        }
+
+        .iot-terminal__top {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            align-items: center;
+            padding: 1rem 1.2rem;
+            border-bottom: 1px solid var(--line);
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--muted);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .terminal-lights {
+            display: flex;
+            gap: 0.4rem;
+        }
+
+        .terminal-lights span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .terminal-lights span:nth-child(2) {
+            background: var(--accent-2);
+        }
+
+        .terminal-lights span:nth-child(3) {
+            background: var(--accent-3);
+        }
+
+        .iot-terminal__grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1px;
+            background: var(--line);
+        }
+
+        .iot-item {
+            background: rgba(6, 18, 31, 0.94);
+            padding: clamp(1.2rem, 2vw, 1.7rem);
+            min-height: 170px;
+        }
+
+        .iot-item small {
+            display: block;
+            font-family: var(--font-mono);
+            color: var(--accent);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+        }
+
+        .iot-item h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.6rem;
+        }
+
+        .iot-item p {
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        .manifesto p {
+            font-size: clamp(1.7rem, 4.6vw, 3.4rem);
+            line-height: 1.28;
+            font-weight: 400;
+            letter-spacing: -0.02em;
+            max-width: 31ch;
+        }
+
+        .manifesto .big {
+            max-width: none;
+            font-weight: 500;
+        }
+
+        .manifesto em {
+            font-family: var(--font-serif);
+            font-style: italic;
+        }
+
+        .manifesto .word {
+            display: inline-block;
+            opacity: 0.16;
+            transition: opacity 0.5s var(--ease);
+        }
+
+        .manifesto .word.lit {
+            opacity: 1;
+        }
+
+        .marquee {
+            border-block: 1px solid var(--line);
+            overflow: hidden;
+            padding-block: 1.5rem;
+            display: flex;
+            white-space: nowrap;
+            mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+        }
+
+        .marquee__track {
+            display: flex;
+            gap: 2.5rem;
+            align-items: center;
+            padding-right: 2.5rem;
+            animation: marquee 32s linear infinite;
+            will-change: transform;
+        }
+
+        .marquee span {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-size: clamp(1.6rem, 4vw, 2.6rem);
+            color: var(--muted);
+        }
+
+        .marquee b {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+            display: inline-block;
+            flex: none;
+        }
+
+        @keyframes marquee {
+            to {
+                transform: translateX(-50%);
+            }
+        }
+
+        .cap-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1px;
+            background: var(--line);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .cap {
+            background: var(--bg);
+            padding: clamp(1.8rem, 3.4vw, 2.8rem);
+            position: relative;
+            overflow: hidden;
+            transition: background 0.4s;
+        }
+
+        .cap::before {
+            content: "";
+            position: absolute;
+            width: 380px;
+            height: 380px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.18), transparent 65%);
+            left: var(--mx, 50%);
+            top: var(--my, 50%);
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.4s;
+            pointer-events: none;
+        }
+
+        .cap:hover::before {
+            opacity: 1;
+        }
+
+        .cap__n {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--faint);
+            letter-spacing: 0.2em;
+        }
+
+        .cap h3 {
+            font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+            font-weight: 600;
+            margin-top: 1.1rem;
+            letter-spacing: -0.02em;
+        }
+
+        .cap p {
+            color: var(--muted);
+            margin-top: 0.8rem;
+            font-size: 0.98rem;
+            line-height: 1.6;
+            max-width: 38ch;
+        }
+
+        .cap__tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .tag {
+            font-family: var(--font-mono);
+            font-size: 0.66rem;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            border: 1px solid var(--line);
+            border-radius: 100px;
+            padding: 0.4rem 0.8rem;
+            transition: 0.3s;
+        }
+
+        .cap:hover .tag {
+            border-color: var(--line-2);
+        }
+
+        .system-map {
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .system-node {
+            display: grid;
+            grid-template-columns: 220px 1fr;
+            gap: 1px;
+            background: var(--line);
+        }
+
+        .system-left,
+        .system-right {
+            background: rgba(6, 18, 31, 0.94);
+            padding: clamp(1.4rem, 2.5vw, 2.2rem);
+        }
+
+        .system-left {
+            display: grid;
+            align-content: center;
+            gap: 0.7rem;
+        }
+
+        .system-left small {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .system-left strong {
+            font-size: clamp(1.5rem, 3vw, 2.2rem);
+            letter-spacing: -0.03em;
+            line-height: 1;
+        }
+
+        .system-right p {
+            color: var(--muted);
+            line-height: 1.7;
+            max-width: 78ch;
+        }
+
+        .flow-arrow {
+            display: grid;
+            place-items: center;
+            height: 46px;
+            background: rgba(255, 255, 255, 0.025);
+            color: var(--accent);
+            font-size: 1.8rem;
+            text-shadow: 0 0 24px rgba(34, 211, 238, 0.5);
+            border-top: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .workflow-list {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .workstep {
+            position: relative;
+            display: grid;
+            grid-template-columns: 80px 1fr;
+            gap: 1.5rem;
+            align-items: start;
+            padding-block: clamp(1.4rem, 3vw, 2.2rem);
+            border-top: 1px solid var(--line);
+        }
+
+        .workstep:last-child {
+            border-bottom: 1px solid var(--line);
+        }
+
+        .workstep__num {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--plasma);
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: #06121f;
+            box-shadow: var(--glow);
+        }
+
+        .workstep h3 {
+            font-size: clamp(1.3rem, 2.6vw, 1.9rem);
+            letter-spacing: -0.02em;
+            margin-bottom: 0.5rem;
+        }
+
+        .workstep p {
+            color: var(--muted);
+            line-height: 1.65;
+            max-width: 78ch;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--line);
+            border-block: 1px solid var(--line);
+        }
+
+        .stat {
+            background: var(--bg);
+            padding: clamp(2rem, 4vw, 3.2rem) clamp(1.2rem, 2.5vw, 2rem);
+            text-align: center;
+        }
+
+        .stat__num {
+            font-size: clamp(2.4rem, 5vw, 4.3rem);
+            font-weight: 600;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            font-feature-settings: "tnum";
+        }
+
+        .stat__num .grad {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-weight: 400;
+        }
+
+        .stat__lbl {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-top: 1rem;
+        }
+
+        .diagram-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1px;
+            background: var(--line);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .diagram-card {
+            background: var(--bg);
+        }
+
+        .diagram-img {
+            min-height: 260px;
+            display: grid;
+            place-items: center;
+            background: rgba(255, 255, 255, 0.04);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .diagram-img img {
+            width: 100%;
+            max-height: 430px;
+            object-fit: contain;
+            background: #ffffff;
+            padding: 0.6rem;
+        }
+
+        .diagram-img .fallback {
+            display: none;
+            padding: 2rem;
+            color: var(--muted);
+            font-family: var(--font-mono);
+            text-align: center;
+            font-size: 0.78rem;
+        }
+
+        .diagram-text {
+            padding: clamp(1.4rem, 2.6vw, 2rem);
+        }
+
+        .diagram-text span {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            font-size: 0.72rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .diagram-text h3 {
+            margin-top: 0.8rem;
+            font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+        }
+
+        .diagram-text p {
+            color: var(--muted);
+            line-height: 1.65;
+            margin-top: 0.6rem;
+        }
+
+        .study-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1px;
+            background: var(--line);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .study-card {
+            background: var(--bg);
+            padding: clamp(1.8rem, 3.4vw, 2.8rem);
+        }
+
+        .study-card span {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            font-size: 0.72rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+
+        .study-card h3 {
+            margin-top: 1rem;
+            font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+        }
+
+        .study-card p {
+            color: var(--muted);
+            line-height: 1.65;
+            margin-top: 0.8rem;
+        }
+
+        .next-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1px;
+            background: var(--line);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .next-card {
+            background: var(--bg);
+            padding: clamp(1.8rem, 3.4vw, 2.8rem);
+            transition: background 0.3s, padding 0.3s;
+        }
+
+        .next-card:hover {
+            background: var(--bg-2);
+            padding-left: clamp(2.2rem, 4vw, 3.2rem);
+        }
+
+        .next-card span {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            font-size: 0.72rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .next-card h3 {
+            margin-top: 1rem;
+            font-size: clamp(1.5rem, 3vw, 2.2rem);
+        }
+
+        .contact {
+            text-align: center;
+            padding-block: clamp(6rem, 14vh, 11rem);
+        }
+
+        .contact .eyebrow {
+            justify-content: center;
+        }
+
+        .contact h2 {
+            font-size: clamp(2.6rem, 9vw, 7rem);
+            font-weight: 600;
+            letter-spacing: -0.04em;
+            line-height: 0.98;
+            margin-top: 1.6rem;
+        }
+
+        .contact h2 em {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-weight: 400;
+        }
+
+        .contact__mail {
+            display: inline-flex;
+            margin-top: clamp(2rem, 4vw, 3rem);
+        }
+
+        .contact__mail .btn {
+            font-size: 0.9rem;
+            padding: 1.3rem 2.4rem;
+        }
+
+        .contact__links {
+            display: flex;
+            gap: clamp(1.4rem, 4vw, 3rem);
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: clamp(2.4rem, 5vw, 3.6rem);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .contact__links a,
+        .contact__links span {
+            color: var(--muted);
+            transition: color 0.3s;
+            position: relative;
+            padding-bottom: 0.3rem;
+        }
+
+        .contact__links a::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 0;
+            height: 1px;
+            background: var(--accent);
+            transition: width 0.35s var(--ease);
+        }
+
+        .contact__links a:hover {
+            color: var(--text);
+        }
+
+        .contact__links a:hover::after {
+            width: 100%;
+        }
+
+        .footer {
+            border-top: 1px solid var(--line);
+            padding-block: clamp(2.4rem, 5vw, 3.5rem);
+        }
+
+        .footer__row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--faint);
+            letter-spacing: 0.1em;
+        }
+
+        .footer__row b {
+            color: var(--muted);
+            font-weight: 400;
+        }
+
+        .totop {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            color: var(--muted);
+            transition: color 0.3s;
+        }
+
+        .totop:hover {
+            color: var(--text);
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(38px);
+            transition: opacity 0.9s var(--ease-out), transform 0.9s var(--ease-out);
+        }
+
+        .reveal.in {
+            opacity: 1;
+            transform: none;
+        }
+
+        .reveal[data-d="1"] {
+            transition-delay: 0.08s;
+        }
+
+        .reveal[data-d="2"] {
+            transition-delay: 0.16s;
+        }
+
+        .reveal[data-d="3"] {
+            transition-delay: 0.24s;
+        }
+
+        .reveal[data-d="4"] {
+            transition-delay: 0.32s;
+        }
+
+        @media (max-width: 1100px) {
+            .railnav {
+                display: none;
+            }
+
+            .topnav {
+                display: none;
+            }
+
+            .cap-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .iot-terminal__grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .diagram-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .header__status .txt,
+            #clock {
+                display: none;
+            }
+
+            .brand small {
+                display: none;
+            }
+
+            .hero__meta .mid {
+                display: none;
+            }
+
+            .hero__meta {
+                font-size: 0.58rem;
+            }
+
+            .cap-grid,
+            .iot-terminal__grid,
+            .study-grid,
+            .next-grid,
+            .stats {
+                grid-template-columns: 1fr;
+            }
+
+            .system-node {
+                grid-template-columns: 1fr;
+            }
+
+            .workstep {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+                scroll-behavior: auto !important;
+            }
+
+            .reveal,
+            .hero [data-in] {
+                opacity: 1 !important;
+                transform: none !important;
+            }
+
+            .manifesto .word {
+                opacity: 1 !important;
+            }
+
+            .aurora {
+                animation: none;
+            }
+
+            #field,
+            .cursor-dot,
+            .cursor-ring {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="backdrop" aria-hidden="true">
+        <div class="aurora a1"></div>
+        <div class="aurora a2"></div>
+        <div class="aurora a3"></div>
+        <div class="grid-overlay"></div>
+    </div>
+
+    <canvas id="field" aria-hidden="true"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <div class="cursor-ring" aria-hidden="true"></div>
+    <div class="cursor-dot" aria-hidden="true"></div>
+
+    <div class="progress" aria-hidden="true"></div>
+
+    <div class="loader" id="loader">
+        <div class="loader__inner">
+            <div class="loader__mono"><span>I</span><i></i></div>
+            <div class="loader__console" id="console">
+                <p><b>&gt;</b> loading IoT architecture</p>
+                <p><b>&gt;</b> syncing thing node and edge node</p>
+                <p><b>&gt;</b> connecting AWS IoT Core and dashboard</p>
+                <p><b>&gt;</b> Smart IoT system online</p>
+            </div>
+            <div class="loader__bar"><i id="loaderBar"></i></div>
+            <div class="loader__pct"><span>BOOTING SMART IOT</span><span id="loaderPct">0%</span></div>
+        </div>
+    </div>
+
+    <header class="header" id="header">
+        <a href="../index.html" class="brand" data-hover>
+            <span class="mark">N</span>
+            <span>Nikita Kurashov<br><small>Smart IoT Room</small></span>
+        </a>
+
+        <nav class="topnav" aria-label="Main navigation">
+            <a href="../index.html" data-hover>Home</a>
+            <a href="#overview" data-hover>Overview</a>
+            <a href="#features" data-hover>Features</a>
+            <a href="#system" data-hover>System</a>
+            <a href="#diagrams" data-hover>Diagrams</a>
+            <a href="#study" data-hover>Study</a>
+        </nav>
+
+        <div class="header__status">
+            <span class="dot-live"></span>
+            <span class="txt">IoT · Cloud Connected</span>
+            <span id="clock" style="margin-left:.6rem">--:--:--</span>
+        </div>
+    </header>
+
+    <nav class="railnav" aria-label="Section navigation">
+        <a href="#hero" data-hover><span class="ln"></span><span class="tx">Index</span></a>
+        <a href="#overview" data-hover><span class="ln"></span><span class="tx">Overview</span></a>
+        <a href="#features" data-hover><span class="ln"></span><span class="tx">Features</span></a>
+        <a href="#system" data-hover><span class="ln"></span><span class="tx">System</span></a>
+        <a href="#workflow" data-hover><span class="ln"></span><span class="tx">Flow</span></a>
+        <a href="#diagrams" data-hover><span class="ln"></span><span class="tx">Diagrams</span></a>
+        <a href="#study" data-hover><span class="ln"></span><span class="tx">Study</span></a>
+    </nav>
+
+    <main>
+        <section class="hero" id="hero">
+            <div class="hero__grid">
+                <a href="../index.html#projects" class="back-link" data-hover data-in="1">← Back to all projects</a>
+
+                <div class="hero__kicker" data-in="1">
+                    <span class="bar"></span>
+                    IoT • Cloud Computing • Smart Building System
+                </div>
+
+                <h1 data-in="2">
+                    Smart IoT Room connects hardware to the <em class="grad">cloud</em>.
+                </h1>
+
+                <p class="hero__sub" data-in="3">
+                    A working smart building prototype connecting Arduino-based sensors and actuators, Raspberry Pi edge processing, local database storage, AWS IoT Core communication, DynamoDB cloud storage, Lambda automation, and a Flask dashboard.
+                </p>
+
+                <div class="hero__cta" data-in="4">
+                    <a href="#overview" class="btn btn--primary" data-hover data-magnetic>
+                        Explore system <span class="arr">↓</span>
+                    </a>
+                    <a href="#diagrams" class="btn btn--ghost" data-hover data-magnetic>
+                        View diagrams <span class="arr">→</span>
+                    </a>
+                </div>
+
+                <div class="iot-terminal reveal" data-d="2">
+                    <div class="iot-terminal__top">
+                        <div class="terminal-lights"><span></span><span></span><span></span></div>
+                        <span>Edge-to-cloud console</span>
+                    </div>
+
+                    <div class="iot-terminal__grid">
+                        <div class="iot-item">
+                            <small>01 / Thing Node</small>
+                            <h3>Arduino hardware</h3>
+                            <p>Collects RFID, temperature, humidity, and ultrasonic readings while controlling physical actuators.</p>
+                        </div>
+
+                        <div class="iot-item">
+                            <small>02 / Edge Node</small>
+                            <h3>Raspberry Pi</h3>
+                            <p>Reads serial data, stores local records, checks RFID authorization, and bridges cloud messages.</p>
+                        </div>
+
+                        <div class="iot-item">
+                            <small>03 / AWS Cloud</small>
+                            <h3>MQTT + automation</h3>
+                            <p>AWS IoT Core routes messages while DynamoDB stores records and Lambda sends fan commands.</p>
+                        </div>
+
+                        <div class="iot-item">
+                            <small>04 / Dashboard</small>
+                            <h3>Remote control</h3>
+                            <p>Flask dashboard supports monitoring, RFID management, manual controls, and one-hour analytics.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hero__meta" data-in="5">
+                <div class="col">
+                    <span><b>Status</b></span>
+                    <span>Completed · demonstrated · portfolio-ready</span>
+                </div>
+
+                <div class="col mid" style="align-items:center">
+                    <span class="scrollcue"><span class="track"></span>SCROLL</span>
+                </div>
+
+                <div class="col" style="text-align:right">
+                    <span><b>Stack</b></span>
+                    <span>Arduino / Raspberry Pi / AWS / Flask</span>
+                </div>
+            </div>
+        </section>
+
+        <section id="overview">
+            <div class="wrap manifesto">
+                <span class="eyebrow reveal">01 — Overview</span>
+                <p class="big" style="margin-top:2rem" data-split>
+                    This Smart IoT Room project solves the problem of managing room access, comfort, device control, and monitoring through separate manual systems. It combines hardware, edge computing, cloud services, automation, and dashboard analytics into <em>one connected smart building prototype</em>.
+                </p>
+            </div>
+        </section>
+
+        <div class="marquee" aria-hidden="true">
+            <div class="marquee__track" id="mq">
+                <span>Arduino Uno R3</span><b></b>
+                <span>Raspberry Pi 4</span><b></b>
+                <span>AWS IoT Core</span><b></b>
+                <span>DynamoDB</span><b></b>
+                <span>AWS Lambda</span><b></b>
+                <span>Flask Dashboard</span><b></b>
+                <span>RFID Access</span><b></b>
+                <span>MQTT</span><b></b>
+            </div>
+        </div>
+
+        <section id="features">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow reveal">02 — Core Capabilities</span>
+                        <h2 class="reveal" data-d="1" style="margin-top:1.4rem">
+                            What the system <em class="grad">does</em>
+                        </h2>
+                    </div>
+                    <span class="section-idx reveal" data-d="2">/ 06 SYSTEM FEATURES</span>
+                </div>
+
+                <div class="cap-grid reveal" data-d="1">
+                    <article class="cap" data-spotlight data-hover>
+                        <span class="cap__n">01</span>
+                        <h3>RFID Room Access</h3>
+                        <p>The RC522 reader scans cards, checks authorization, and triggers gate access using servo logic.</p>
+                        <div class="cap__tags">
+                            <span class="tag">RC522</span>
+                            <span class="tag">SG90 Servo</span>
+                            <span class="tag">Access Logs</span>
+                        </div>
+                    </article>
+
+                    <article class="cap" data-spotlight data-hover>
+                        <span class="cap__n">02</span>
+                        <h3>Temperature Automation</h3>
+                        <p>DHT11 readings are analyzed by cloud logic so fan speed can respond to temperature thresholds.</p>
+                        <div class="cap__tags">
+                            <span class="tag">DHT11</span>
+                            <span class="tag">Fan Control</span>
+                            <span class="tag">Lambda</span>
+                        </div>
+                    </article>
+
+                    <article class="cap" data-spotlight data-hover>
+                        <span class="cap__n">03</span>
+                        <h3>MQTT Cloud Bridge</h3>
+                        <p>AWS IoT Core handles publish and subscribe communication between the dashboard and edge node.</p>
+                        <div class="cap__tags">
+                            <span class="tag">MQTT</span>
+                            <span class="tag">AWS IoT Core</span>
+                            <span class="tag">JSON</span>
+                        </div>
+                    </article>
+
+                    <article class="cap" data-spotlight data-hover>
+                        <span class="cap__n">04</span>
+                        <h3>Local + Cloud Storage</h3>
+                        <p>MariaDB/MySQL stores local edge data while DynamoDB stores cloud room data, access events, and settings.</p>
+                        <div class="cap__tags">
+                            <span class="tag">MariaDB</span>
+                            <span class="tag">MySQL</span>
+                            <span class="tag">DynamoDB</span>
+                        </div>
+                    </article>
+
+                    <article class="cap" data-spotlight data-hover>
+                        <span class="cap__n">05</span>
+                        <h3>Dashboard Monitoring</h3>
+                        <p>The Flask dashboard allows users to view room status, control actuators, manage RFID cards, and see analytics.</p>
+                        <div class="cap__tags">
+                            <span class="tag">Flask</span>
+                            <span class="tag">Gunicorn</span>
+                            <span class="tag">Chart.js</span>
+                        </div>
+                    </article>
+
+                    <article class="cap" data-spotlight data-hover>
+                        <span class="cap__n">06</span>
+                        <h3>One-Hour Analytics</h3>
+                        <p>Dashboard analytics show recent room activity, access events, temperature trend, humidity trend, and fan speed history.</p>
+                        <div class="cap__tags">
+                            <span class="tag">Analytics</span>
+                            <span class="tag">Room Activity</span>
+                            <span class="tag">Monitoring</span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section style="padding-block:0">
+            <div class="stats reveal">
+                <div class="stat">
+                    <div class="stat__num"><span class="grad" data-count="4" data-suffix="">0</span></div>
+                    <div class="stat__lbl">System layers</div>
+                </div>
+
+                <div class="stat">
+                    <div class="stat__num"><span class="grad" data-count="6" data-suffix="">0</span></div>
+                    <div class="stat__lbl">Core features</div>
+                </div>
+
+                <div class="stat">
+                    <div class="stat__num"><span class="grad" data-count="2" data-suffix="">0</span></div>
+                    <div class="stat__lbl">Data directions</div>
+                </div>
+
+                <div class="stat">
+                    <div class="stat__num"><span class="grad" data-count="100" data-suffix="%">0</span></div>
+                    <div class="stat__lbl">Prototype completed</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="system">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow reveal">03 — System Architecture</span>
+                        <h2 class="reveal" data-d="1" style="margin-top:1.4rem">
+                            From physical room to <em class="grad">cloud dashboard</em>
+                        </h2>
+                    </div>
+                    <span class="section-idx reveal" data-d="2">/ THING NODE → EDGE NODE → AWS → DASHBOARD</span>
+                </div>
+
+                <div class="system-map reveal" data-d="1">
+                    <div class="system-node">
+                        <div class="system-left">
+                            <small>Layer 1</small>
+                            <strong>Thing Node</strong>
+                        </div>
+                        <div class="system-right">
+                            <p>
+                                Arduino Uno R3 collects room data and executes physical actions. It receives input from RFID, temperature, humidity, and ultrasonic sensors, then controls the LED, buzzer, servo gate, and fan actuator.
+                            </p>
+                            <div class="cap__tags">
+                                <span class="tag">Arduino Uno R3</span>
+                                <span class="tag">RC522 RFID</span>
+                                <span class="tag">DHT11</span>
+                                <span class="tag">HCSR04</span>
+                                <span class="tag">SG90 Servo</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flow-arrow">↓</div>
+
+                    <div class="system-node">
+                        <div class="system-left">
+                            <small>Layer 2</small>
+                            <strong>Edge Node</strong>
+                        </div>
+                        <div class="system-right">
+                            <p>
+                                Raspberry Pi works as the local processing layer. It reads Arduino serial data, stores local records in MariaDB/MySQL, checks authorized RFID cards, queues cloud messages, and receives pending commands from the cloud.
+                            </p>
+                            <div class="cap__tags">
+                                <span class="tag">Raspberry Pi 4</span>
+                                <span class="tag">edge.py</span>
+                                <span class="tag">cloud.py</span>
+                                <span class="tag">MariaDB/MySQL</span>
+                                <span class="tag">Serial USB</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flow-arrow">↓</div>
+
+                    <div class="system-node">
+                        <div class="system-left">
+                            <small>Layer 3</small>
+                            <strong>AWS Cloud</strong>
+                        </div>
+                        <div class="system-right">
+                            <p>
+                                AWS IoT Core acts as the MQTT broker between the dashboard and edge node. DynamoDB stores room data and settings, while Lambda performs automation such as temperature-based fan control.
+                            </p>
+                            <div class="cap__tags">
+                                <span class="tag">AWS IoT Core</span>
+                                <span class="tag">DynamoDB</span>
+                                <span class="tag">AWS Lambda</span>
+                                <span class="tag">IAM</span>
+                                <span class="tag">CloudWatch</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flow-arrow">↓</div>
+
+                    <div class="system-node">
+                        <div class="system-left">
+                            <small>Layer 4</small>
+                            <strong>Cloud Dashboard</strong>
+                        </div>
+                        <div class="system-right">
+                            <p>
+                                The Flask dashboard is hosted on AWS EC2 using Gunicorn. It allows users to view node status, monitor sensor values, manage RFID cards, send manual commands, and analyze recent room activity.
+                            </p>
+                            <div class="cap__tags">
+                                <span class="tag">Flask</span>
+                                <span class="tag">Gunicorn</span>
+                                <span class="tag">AWS EC2</span>
+                                <span class="tag">Chart.js</span>
+                                <span class="tag">HTML/CSS/JS</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="workflow">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow reveal">04 — Implementation Flow</span>
+                        <h2 class="reveal" data-d="1" style="margin-top:1.4rem">
+                            How data and commands <em class="grad">move</em>
+                        </h2>
+                    </div>
+                    <span class="section-idx reveal" data-d="2">/ 05 STEPS</span>
+                </div>
+
+                <div class="workflow-list">
+                    <div class="workstep reveal">
+                        <div class="workstep__num">01</div>
+                        <div>
+                            <h3>Sensor and access data collection</h3>
+                            <p>The Arduino collects RFID card data, ultrasonic readings, temperature, and humidity. It also controls hardware outputs such as LED, buzzer, SG90 servo, and fan through the maker drive.</p>
+                        </div>
+                    </div>
+
+                    <div class="workstep reveal">
+                        <div class="workstep__num">02</div>
+                        <div>
+                            <h3>Edge processing and local storage</h3>
+                            <p>edge.py reads Arduino serial data, parses sensor or report messages, updates local device status, checks authorized cards, and stores cloud-ready messages inside the cloud_outbox table.</p>
+                        </div>
+                    </div>
+
+                    <div class="workstep reveal">
+                        <div class="workstep__num">03</div>
+                        <div>
+                            <h3>Cloud communication through MQTT</h3>
+                            <p>cloud.py connects to AWS IoT Core using certificates. It sends unsent cloud_outbox messages to AWS IoT Core and listens for subscribed command topics from the dashboard.</p>
+                        </div>
+                    </div>
+
+                    <div class="workstep reveal">
+                        <div class="workstep__num">04</div>
+                        <div>
+                            <h3>Cloud storage and automation</h3>
+                            <p>AWS IoT Core routes uploaded data into DynamoDB. AWS Lambda reads temperature data, compares it with threshold values, and sends fan commands back to the edge node when automation is enabled.</p>
+                        </div>
+                    </div>
+
+                    <div class="workstep reveal">
+                        <div class="workstep__num">05</div>
+                        <div>
+                            <h3>Remote monitoring and control</h3>
+                            <p>The Flask dashboard lets users view room status, control actuators, manage RFID cards, monitor node activity, and view one-hour analytics such as temperature trend, humidity trend, access activity, and fan speed history.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="diagrams">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow reveal">05 — System Evidence</span>
+                        <h2 class="reveal" data-d="1" style="margin-top:1.4rem">
+                            Diagrams and <em class="grad">hardware setup</em>
+                        </h2>
+                    </div>
+                    <span class="section-idx reveal" data-d="2">/ ARCHITECTURE & WORKFLOW</span>
+                </div>
+
+                <div class="diagram-grid reveal" data-d="1">
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/iot-system-structure.png" alt="IoT system structure diagram" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/iot-system-structure.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 01</span>
+                            <h3>IoT System Structure</h3>
+                            <p>Shows the relationship between dashboard, AWS IoT Core, AWS Lambda/DynamoDB, Raspberry Pi edge node, MariaDB/MySQL, Arduino, sensors, and actuators.</p>
+                        </figcaption>
+                    </figure>
+
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/data-flow-diagram.png" alt="Data flow diagram" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/data-flow-diagram.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 02</span>
+                            <h3>Data Flow Diagram</h3>
+                            <p>Explains both directions of communication: Arduino sensor data moving to the dashboard and dashboard commands moving back to the Arduino.</p>
+                        </figcaption>
+                    </figure>
+
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/edge-main-loop.png" alt="Edge main loop workflow diagram" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/edge-main-loop.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 03</span>
+                            <h3>Edge Main Loop Workflow</h3>
+                            <p>Shows how the edge node reconnects, sends pending commands, reads Arduino data, reports node status, and retrieves configuration values.</p>
+                        </figcaption>
+                    </figure>
+
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/temperature-control-workflow.png" alt="Temperature control workflow diagram" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/temperature-control-workflow.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 04</span>
+                            <h3>Temperature Control Workflow</h3>
+                            <p>Demonstrates how temperature and humidity are sampled, sent to the cloud, checked by Lambda, and converted into fan commands.</p>
+                        </figcaption>
+                    </figure>
+
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/card-scanning-workflow.png" alt="Card scanning workflow diagram" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/card-scanning-workflow.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 05</span>
+                            <h3>RFID Card Scanning Workflow</h3>
+                            <p>Shows how card UID scanning is checked against the authorized card table, then used to trigger access granted, denied, buzzer, gate, and LED logic.</p>
+                        </figcaption>
+                    </figure>
+
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/thing-node-wiring.png" alt="Thing node wiring diagram" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/thing-node-wiring.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 06</span>
+                            <h3>Thing Node Wiring Diagram</h3>
+                            <p>Displays the Arduino wiring setup for sensors and actuators including RC522, DHT11, HCSR04, servo, fan, LED, buzzer, and maker drive.</p>
+                        </figcaption>
+                    </figure>
+
+                    <figure class="diagram-card">
+                        <div class="diagram-img">
+                            <img src="../assets/iot/thing-node-photo.png" alt="Thing node hardware photo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                            <div class="fallback">Add image: assets/iot/thing-node-photo.png</div>
+                        </div>
+                        <figcaption class="diagram-text">
+                            <span>Figure 07</span>
+                            <h3>Physical Thing Node</h3>
+                            <p>Shows the real prototype hardware assembled and tested using Arduino, breadboard wiring, sensors, servo, motor driver, and external fan setup.</p>
+                        </figcaption>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <section id="study">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow reveal">06 — Key Study</span>
+                        <h2 class="reveal" data-d="1" style="margin-top:1.4rem">
+                            What problem did it <em class="grad">solve?</em>
+                        </h2>
+                    </div>
+                    <span class="section-idx reveal" data-d="2">/ SMART BUILDING CASE</span>
+                </div>
+
+                <div class="study-grid reveal">
+                    <article class="study-card">
+                        <span>Problem 01</span>
+                        <h3>Manual room access</h3>
+                        <p>Traditional room access can be difficult to track and manage. The system solves this by using RFID access control, authorized card records, gate actuation, access logs, and dashboard-based card management.</p>
+                    </article>
+
+                    <article class="study-card">
+                        <span>Problem 02</span>
+                        <h3>Manual temperature control</h3>
+                        <p>Room comfort normally requires manual fan or HVAC adjustment. The project solves this by reading temperature and humidity, comparing values with cloud thresholds, and sending automatic fan commands through AWS Lambda.</p>
+                    </article>
+
+                    <article class="study-card">
+                        <span>Problem 03</span>
+                        <h3>Local-only monitoring</h3>
+                        <p>Without cloud integration, users need to be physically near the room to check status. This system sends IoT data to AWS IoT Core and DynamoDB so users can monitor rooms remotely through the dashboard.</p>
+                    </article>
+
+                    <article class="study-card">
+                        <span>Problem 04</span>
+                        <h3>Lack of useful analytics</h3>
+                        <p>Raw sensor readings are not always useful by themselves. The dashboard converts stored cloud data into one-hour analytics, including access events, temperature trend, humidity trend, fan speed history, and room activity.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="next">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow reveal">07 — More Work</span>
+                        <h2 class="reveal" data-d="1" style="margin-top:1.4rem">
+                            Explore other <em class="grad">projects</em>
+                        </h2>
+                    </div>
+                </div>
+
+                <div class="next-grid reveal">
+                    <a href="sfc-forest-guide.html" class="next-card" data-hover data-magnetic>
+                        <span>AI / IoT / Conservation</span>
+                        <h3>SFC Park Guide ↗</h3>
+                    </a>
+
+                    <a href="tech-trade.html" class="next-card" data-hover data-magnetic>
+                        <span>Vue 3 / Supabase / Marketplace</span>
+                        <h3>TechTrade ↗</h3>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section id="contact" class="contact">
+            <div class="wrap">
+                <span class="eyebrow reveal">08 — Contact</span>
+                <h2 class="reveal" data-d="1">
+                    Like this system? <br><em class="grad">Let’s connect.</em>
+                </h2>
+
+                <div class="contact__mail reveal" data-d="2">
+                    <a href="mailto:kurasovnikita126@gmail.com" class="btn btn--primary" data-hover data-magnetic>
+                        kurasovnikita126@gmail.com <span class="arr">→</span>
+                    </a>
+                </div>
+
+                <div class="contact__links reveal" data-d="3">
+                    <a href="../index.html#projects" data-hover>All projects</a>
+                    <a href="../index.html" data-hover>Portfolio home</a>
+                    <a href="tech-trade.html" data-hover>TechTrade</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="wrap footer__row">
+            <span><b>Smart IoT Room</b> — Edge-to-Cloud Building System</span>
+            <span class="mid">Arduino · Raspberry Pi · AWS IoT Core · Flask</span>
+            <a href="#hero" class="totop" data-hover data-magnetic>Back to top <span>↑</span></a>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            "use strict";
+
+            const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const fine = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+            const $ = (s, c) => (c || document).querySelector(s);
+            const $$ = (s, c) => Array.from((c || document).querySelectorAll(s));
+
+            (function boot() {
+                const loader = $("#loader");
+                if (!loader) return;
+
+                const finish = () => {
+                    loader.classList.add("done");
+                    document.body.classList.add("ready");
+                    setTimeout(() => loader.remove(), 900);
+                };
+
+                if (reduce) {
+                    finish();
+                    return;
+                }
+
+                document.body.classList.add("lock");
+
+                const bar = $("#loaderBar");
+                const pct = $("#loaderPct");
+                const lines = $$("#console p");
+                let p = 0;
+
+                lines.forEach((l, i) => setTimeout(() => l.classList.add("show"), 250 + i * 380));
+
+                const tick = setInterval(() => {
+                    p = Math.min(100, p + Math.random() * 16 + 5);
+                    if (bar) bar.style.width = p + "%";
+                    if (pct) pct.textContent = Math.round(p) + "%";
+
+                    if (p >= 100) {
+                        clearInterval(tick);
+                        setTimeout(() => {
+                            document.body.classList.remove("lock");
+                            finish();
+                        }, 420);
+                    }
+                }, 160);
+
+                setTimeout(() => {
+                    if (!loader.classList.contains("done")) {
+                        clearInterval(tick);
+                        document.body.classList.remove("lock");
+                        finish();
+                    }
+                }, 4200);
+
+                loader.addEventListener("click", () => {
+                    clearInterval(tick);
+                    document.body.classList.remove("lock");
+                    finish();
+                });
+            })();
+
+            (function clock() {
+                const el = $("#clock");
+                if (!el) return;
+
+                const fmt = n => String(n).padStart(2, "0");
+
+                const upd = () => {
+                    const d = new Date();
+                    el.textContent = fmt(d.getHours()) + ":" + fmt(d.getMinutes()) + ":" + fmt(d.getSeconds());
+                };
+
+                upd();
+                setInterval(upd, 1000);
+            })();
+
+            (function scrollUI() {
+                const header = $("#header");
+                const prog = $(".progress");
+
+                const onScroll = () => {
+                    const y = window.scrollY;
+                    if (header) header.classList.toggle("scrolled", y > 40);
+
+                    const h = document.documentElement.scrollHeight - window.innerHeight;
+                    if (prog) prog.style.transform = "scaleX(" + (h > 0 ? y / h : 0) + ")";
+                };
+
+                onScroll();
+                window.addEventListener("scroll", onScroll, { passive: true });
+            })();
+
+            (function reveal() {
+                const items = $$(".reveal");
+
+                if (reduce || !("IntersectionObserver" in window)) {
+                    items.forEach(i => i.classList.add("in"));
+                    return;
+                }
+
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add("in");
+                            io.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.18, rootMargin: "0px 0px -8% 0px" });
+
+                items.forEach(i => io.observe(i));
+            })();
+
+            (function splitText() {
+                const el = $("[data-split]");
+                if (!el || reduce) return;
+
+                const walk = (node) => {
+                    Array.from(node.childNodes).forEach(n => {
+                        if (n.nodeType === 3) {
+                            const frag = document.createDocumentFragment();
+
+                            n.textContent.split(/(\s+)/).forEach(t => {
+                                if (/^\s+$/.test(t) || t === "") {
+                                    frag.appendChild(document.createTextNode(t));
+                                } else {
+                                    const s = document.createElement("span");
+                                    s.className = "word";
+                                    s.textContent = t;
+                                    frag.appendChild(s);
+                                }
+                            });
+
+                            node.replaceChild(frag, n);
+                        } else if (n.nodeType === 1) {
+                            n.classList && n.classList.add("word");
+                            walk(n);
+                        }
+                    });
+                };
+
+                walk(el);
+
+                const words = $$(".word", el);
+
+                if (!("IntersectionObserver" in window)) {
+                    words.forEach(w => w.classList.add("lit"));
+                    return;
+                }
+
+                let started = false;
+
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting && !started) {
+                            started = true;
+                            words.forEach((w, i) => setTimeout(() => w.classList.add("lit"), i * 55));
+                            io.disconnect();
+                        }
+                    });
+                }, { threshold: 0.4 });
+
+                io.observe(el);
+            })();
+
+            (function counters() {
+                const nums = $$("[data-count]");
+                if (!nums.length) return;
+
+                const run = (el) => {
+                    const target = parseFloat(el.dataset.count);
+                    const dec = parseInt(el.dataset.decimals || "0", 10);
+                    const suf = el.dataset.suffix || "";
+
+                    if (reduce) {
+                        el.textContent = target.toFixed(dec) + suf;
+                        return;
+                    }
+
+                    const dur = 1600;
+                    const t0 = performance.now();
+                    const ease = x => 1 - Math.pow(1 - x, 3);
+
+                    const step = (t) => {
+                        const k = Math.min(1, (t - t0) / dur);
+                        const v = target * ease(k);
+                        el.textContent = v.toFixed(dec) + suf;
+
+                        if (k < 1) {
+                            requestAnimationFrame(step);
+                        } else {
+                            el.textContent = target.toFixed(dec) + suf;
+                        }
+                    };
+
+                    requestAnimationFrame(step);
+                };
+
+                if (!("IntersectionObserver" in window)) {
+                    nums.forEach(run);
+                    return;
+                }
+
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            run(entry.target);
+                            io.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.6 });
+
+                nums.forEach(n => io.observe(n));
+            })();
+
+            (function railnav() {
+                const links = $$(".railnav a");
+                const map = {};
+
+                links.forEach(a => {
+                    map[a.getAttribute("href").slice(1)] = a;
+                });
+
+                if (!("IntersectionObserver" in window)) return;
+
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            links.forEach(l => l.classList.remove("active"));
+                            if (map[entry.target.id]) map[entry.target.id].classList.add("active");
+                        }
+                    });
+                }, { threshold: 0.01, rootMargin: "-45% 0px -50% 0px" });
+
+                $$("section[id]").forEach(s => io.observe(s));
+            })();
+
+            (function spotlight() {
+                if (reduce) return;
+
+                $$("[data-spotlight]").forEach(card => {
+                    card.addEventListener("mousemove", (e) => {
+                        const r = card.getBoundingClientRect();
+                        card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+                        card.style.setProperty("--my", (e.clientY - r.top) + "px");
+                    });
+                });
+            })();
+
+            (function magnetic() {
+                if (reduce || !fine) return;
+
+                $$("[data-magnetic]").forEach(el => {
+                    const strength = 0.32;
+
+                    el.addEventListener("mousemove", (e) => {
+                        const r = el.getBoundingClientRect();
+                        const x = e.clientX - (r.left + r.width / 2);
+                        const y = e.clientY - (r.top + r.height / 2);
+                        el.style.transform = "translate(" + (x * strength) + "px," + (y * strength) + "px)";
+                    });
+
+                    el.addEventListener("mouseleave", () => {
+                        el.style.transform = "";
+                    });
+                });
+            })();
+
+            (function cursor() {
+                if (reduce || !fine) return;
+
+                const dot = $(".cursor-dot");
+                const ring = $(".cursor-ring");
+
+                if (!dot || !ring) return;
+
+                document.body.classList.add("cursor-on");
+
+                let mx = innerWidth / 2;
+                let my = innerHeight / 2;
+                let rx = mx;
+                let ry = my;
+
+                window.addEventListener("mousemove", (e) => {
+                    mx = e.clientX;
+                    my = e.clientY;
+                    dot.style.opacity = 1;
+                    ring.style.opacity = 1;
+                    dot.style.transform = "translate(" + mx + "px," + my + "px) translate(-50%,-50%)";
+                });
+
+                const loop = () => {
+                    rx += (mx - rx) * 0.18;
+                    ry += (my - ry) * 0.18;
+                    ring.style.transform = "translate(" + rx + "px," + ry + "px) translate(-50%,-50%)";
+                    requestAnimationFrame(loop);
+                };
+
+                loop();
+
+                document.addEventListener("mouseleave", () => {
+                    dot.style.opacity = 0;
+                    ring.style.opacity = 0;
+                });
+
+                document.addEventListener("mousedown", () => ring.classList.add("click"));
+                document.addEventListener("mouseup", () => ring.classList.remove("click"));
+
+                $$("a, button, [data-hover]").forEach(h => {
+                    h.addEventListener("mouseenter", () => ring.classList.add("hover"));
+                    h.addEventListener("mouseleave", () => ring.classList.remove("hover"));
+                });
+            })();
+
+            (function field() {
+                const cv = $("#field");
+                if (!cv || reduce) return;
+
+                const ctx = cv.getContext("2d");
+                let w, h, dpr, particles = [], mouse = { x: -999, y: -999 }, raf, running = true;
+                const COL = "34,211,238";
+
+                function size() {
+                    dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    w = cv.width = innerWidth * dpr;
+                    h = cv.height = innerHeight * dpr;
+                    cv.style.width = innerWidth + "px";
+                    cv.style.height = innerHeight + "px";
+
+                    const count = Math.min(90, Math.floor(innerWidth * innerHeight / 16000));
+                    particles = [];
+
+                    for (let i = 0; i < count; i++) {
+                        particles.push({
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vx: (Math.random() - 0.5) * 0.18 * dpr,
+                            vy: (Math.random() - 0.5) * 0.18 * dpr,
+                            r: (Math.random() * 1.4 + 0.4) * dpr
+                        });
+                    }
+                }
+
+                size();
+                window.addEventListener("resize", size);
+
+                window.addEventListener("mousemove", (e) => {
+                    mouse.x = e.clientX * dpr;
+                    mouse.y = e.clientY * dpr;
+                });
+
+                window.addEventListener("mouseout", () => {
+                    mouse.x = -999;
+                    mouse.y = -999;
+                });
+
+                const MAXD = 130;
+
+                function draw() {
+                    if (!running) return;
+
+                    ctx.clearRect(0, 0, w, h);
+
+                    const md = MAXD * dpr;
+
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+
+                        p.x += p.vx;
+                        p.y += p.vy;
+
+                        if (p.x < 0 || p.x > w) p.vx *= -1;
+                        if (p.y < 0 || p.y > h) p.vy *= -1;
+
+                        const dxm = mouse.x - p.x;
+                        const dym = mouse.y - p.y;
+                        const dm = Math.hypot(dxm, dym);
+
+                        if (dm < 160 * dpr) {
+                            p.x += dxm * 0.006;
+                            p.y += dym * 0.006;
+                        }
+
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.r, 0, 6.283);
+                        ctx.fillStyle = "rgba(" + COL + ",.6)";
+                        ctx.fill();
+
+                        for (let j = i + 1; j < particles.length; j++) {
+                            const q = particles[j];
+                            const dx = p.x - q.x;
+                            const dy = p.y - q.y;
+                            const d = Math.hypot(dx, dy);
+
+                            if (d < md) {
+                                ctx.beginPath();
+                                ctx.moveTo(p.x, p.y);
+                                ctx.lineTo(q.x, q.y);
+                                ctx.strokeStyle = "rgba(" + COL + "," + (0.14 * (1 - d / md)) + ")";
+                                ctx.lineWidth = dpr * 0.5;
+                                ctx.stroke();
+                            }
+                        }
+                    }
+
+                    raf = requestAnimationFrame(draw);
+                }
+
+                draw();
+
+                document.addEventListener("visibilitychange", () => {
+                    running = !document.hidden;
+
+                    if (running) {
+                        draw();
+                    } else {
+                        cancelAnimationFrame(raf);
+                    }
+                });
+            })();
+
+            (function marquee() {
+                const t = $("#mq");
+                if (!t) return;
+                t.innerHTML += t.innerHTML;
+            })();
+        })();
+    </script>
+</body>
+</html>
